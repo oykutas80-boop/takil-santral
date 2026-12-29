@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>takıl · walk the pipe · Santral İstanbul</title>
+
+<style>
+  @font-face { font-family: Aileron; font-weight: 400; src: url(aileron-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: Aileron; font-weight: 700; src: url(aileron-latin-700-normal.woff2) format("woff2"); }
+  @font-face { font-family: Aileron; font-weight: 800; src: url(aileron-latin-800-normal.woff2) format("woff2"); }
+  :root { --blue: #0010d8; --ink: #111; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f4f3ef; font-family: Aileron, Helvetica, Arial, sans-serif; color: var(--ink); }
+  canvas { display: block; touch-action: none; }
+  #top { position: fixed; left: 20px; top: 16px; pointer-events: none; }
+  #top h1 { margin: 0; font-weight: 800; font-size: 30px; letter-spacing: -0.5px; }
+  #top h1 span { color: var(--blue); }
+  #top p { margin: 2px 0 0; font-size: 13px; color: #444; }
+  #moments { position: fixed; right: 16px; top: 16px; background: #fff; border: 1.5px solid var(--ink); padding: 12px 14px; width: 250px; font-size: 13px; }
+  #moments h2 { margin: 0 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .5px; }
+  #moments li { list-style: none; display: flex; gap: 8px; align-items: center; padding: 3px 0; color: #777; }
+  #moments ul { margin: 0; padding: 0; }
+  #moments li b { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: #c9ccec; color: #fff; align-items: center; justify-content: center; font-size: 11px; flex: none; }
+  #moments li.done { color: var(--ink); }
+  #moments li.done b { background: var(--blue); }
+  #moments .count { margin-top: 8px; font-weight: 700; }
+  #prompt { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 9px 16px; font-weight: 700; font-size: 15px; display: none; white-space: nowrap; }
+  #prompt kbd { background: var(--blue); padding: 1px 7px; margin-right: 8px; font-family: inherit; }
+  #card { position: fixed; left: 20px; bottom: 20px; width: 360px; background: #fff; border: 1.5px solid var(--ink); padding: 14px 16px; display: none; }
+  #card .n { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff; align-items: center; justify-content: center; font-weight: 800; margin-right: 8px; }
+  #card h3 { margin: 0; display: flex; align-items: center; font-size: 20px; font-weight: 800; }
+  #card .where { font-size: 12px; color: #555; margin: 4px 0 6px 34px; }
+  #card p { margin: 0; font-size: 14px; line-height: 1.4; }
+  #help { position: fixed; left: 20px; top: 92px; font-size: 12px; color: #444; line-height: 1.6; pointer-events: none; }
+  #help kbd { border: 1px solid #999; padding: 0 5px; font-family: inherit; background: #fff; }
+  #start { position: fixed; inset: 0; background: rgba(244,243,239,.96); display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center; z-index: 10; padding: 20px; }
+  #start h1 { font-size: 64px; margin: 0; font-weight: 800; letter-spacing: -2px; }
+  #start h1 span { color: var(--blue); }
+  #start p { max-width: 520px; font-size: 16px; line-height: 1.45; }
+  #start button { margin-top: 14px; font: 800 18px Aileron, sans-serif; background: var(--blue); color: #fff; border: 0; padding: 14px 34px; cursor: pointer; }
+  #start small { margin-top: 18px; color: #666; font-size: 12px; max-width: 520px; }
+  #joy { position: fixed; left: 24px; bottom: 24px; width: 120px; height: 120px; border-radius: 50%; border: 2px solid rgba(17,17,17,.35); display: none; touch-action: none; }
+  #joy i { position: absolute; left: 40px; top: 40px; width: 40px; height: 40px; border-radius: 50%; background: rgba(0,16,216,.75); }
+  #ebtn { position: fixed; right: 28px; bottom: 40px; width: 74px; height: 74px; border-radius: 50%; background: var(--blue); color: #fff; font: 800 22px Aileron, sans-serif; border: 0; display: none; }
+  @media (pointer: coarse) { #joy, #ebtn { display: block; } #help { display: none; } #card { left: 10px; right: 10px; width: auto; bottom: 160px; } #moments { width: 190px; font-size: 11px; } #top h1 { font-size: 22px; } }
+</style>
+</head>
+<body>
+<div id="top"><h1>takıl<span>.</span></h1><p>Energy Museum plaza · Santral İstanbul</p></div>
+<div id="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · drag to look · <kbd>E</kbd> use the pipe</div>
+<div id="moments"><h2>SIX MOMENTS OF USE</h2><ul id="mlist"></ul><div class="count" id="mcount">0 / 6 found</div></div>
+<div id="prompt"><kbd>E</kbd><span id="ptext"></span></div>
+<div id="card"><h3><span class="n" id="cn"></span><span id="ct"></span></h3><div class="where" id="cw"></div><p id="cp"></p></div>
+<div id="joy"><i></i></div><button id="ebtn">E</button>
+<div id="start">
+  <h1>takıl<span>.</span></h1>
+  <p>One cobalt pipe leaves the Energy Museum wall, comes down to the plaza and becomes a bench, a bar and a backrest. Walk around the campus and find the six moments of use.</p>
+  <button id="go">Start walking</button>
+  <small>ICM 447E · Santral İstanbul extension · Beyza, Ela, Şimal, Öykü. Pipe and museum from the group's 3D model; campus buildings from OpenStreetMap, heights approximate.</small>
+</div>
+<script src="data.js"></script>
+<script type="importmap">{ "imports": { "three": "./three.module.js" } }</script>
+<script type="module">
+import * as THREE from "three";
+const D = window.DATA;
+const BLUE = 0x0010d8, INK = 0x111111;
+
+// ---------- coordinates ----------
+// model (mm): x along the façade, y away from it (negative), z up -> map (m) -> world (x east, y up, z south)
+const FX = 35.5, OY = 19.9;
+const W = (X, Y, Z = 0) => new THREE.Vector3(FX + Y / 1000, Z / 1000, X / 1000 - OY);
+const O = (x, y, h = 0) => new THREE.Vector3(x, h, -y); // OSM local metres
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf4f3ef);
+scene.fog = new THREE.Fog(0xf4f3ef, 90, 260);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 600);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d4cc, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(-40, 60, 30); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 });
+scene.add(sun); scene.add(sun.target);
+
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
+const lineMat = new THREE.LineBasicMaterial({ color: 0x3a3a3a });
+function edges(mesh, angle = 25) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, angle), lineMat); e.position.copy(mesh.position); e.rotation.copy(mesh.rotation); e.scale.copy(mesh.scale); scene.add(e); }
+
+// ---------- ground and OSM ----------
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), mat(0xecebe6));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+function flat(poly, color, y) {
+  const s = new THREE.Shape(poly.map(p => new THREE.Vector2(p[0], p[1])));
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(s), mat(color));
+  m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; scene.add(m);
+}
+D.osm.g.forEach(p => p.length > 3 && flat(p, 0xcfd9bf, 0.01));
+D.osm.w.forEach(p => p.length > 3 && flat(p, 0xb9c6d3, 0.012));
+D.osm.park.forEach(p => p.length > 3 && flat(p, 0xe2e0da, 0.008));
+function strip(line, w, color, y) {
+  for (let i = 0; i < line.length - 1; i++) {
+    const a = O(line[i][0], line[i][1]), b = O(line[i + 1][0], line[i + 1][1]);
+    const L = a.distanceTo(b); if (L < 0.01) continue;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, L + w * 0.6), mat(color));
+    m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.atan2(b.x - a.x, -(b.z - a.z));
+    m.position.set((a.x + b.x) / 2, y, (a.z + b.z) / 2); m.receiveShadow = true; scene.add(m);
+  }
+}
+D.osm.r.forEach(l => strip(l, 6, 0xd9d7d1, 0.02));
+D.osm.p.forEach(l => strip(l, 2.2, 0xf8f7f3, 0.025));
+const blockers = [];
+D.osm.b.forEach(([name, h, poly]) => {
+  const s = new THREE.Shape(poly.map(p => new THREE.Vector2(p[0], p[1])));
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false });
+  const m = new THREE.Mesh(g, mat(0xf7f6f2)); m.rotation.x = -Math.PI / 2; m.castShadow = m.receiveShadow = true;
+  scene.add(m); edges(m);
+  blockers.push(poly);
+});
+
+// ---------- Energy Museum (from the 3D model; sizes read from section and photo) ----------
+function gable(x0, w, eave, ridge, y0, depth, color) {
+  const s = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(w, 0), new THREE.Vector2(w, eave), new THREE.Vector2(w / 2, ridge), new THREE.Vector2(0, eave)]);
+  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
+  const m = new THREE.Mesh(g, mat(color));
+  // shape x -> model X, shape y -> height, extrude -> model Y (behind the façade)
+  m.rotation.y = -Math.PI / 2;
+  const p = W(x0, y0); m.position.set(p.x + depth, 0, p.z);
+  m.castShadow = m.receiveShadow = true; scene.add(m); edges(m);
+  blockers.push([[FX + y0 / 1000, OY - x0 / 1000], [FX + (y0 + depth * 1000) / 1000, OY - x0 / 1000], [FX + (y0 + depth * 1000) / 1000, OY - (x0 + w * 1000) / 1000], [FX + y0 / 1000, OY - (x0 + w * 1000) / 1000]]);
+  return m;
+}
+const brick = 0xb59a6e;
+gable(0, 20, 18, 24, 0, 30, brick);
+gable(-18000, 13, 15, 19.5, 0, 30, brick);
+gable(-5000, 5.2, 13, 13, 2000, 28, 0xd8d2c4);
+function windowPane(xc, w, z0, h, arch) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h);
+  if (arch) s.absarc(0, h, w / 2, 0, Math.PI, false); else s.lineTo(-w / 2, h);
+  s.lineTo(-w / 2, 0);
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(s), mat(0x36444c, { roughness: 0.3 }));
+  const p = W(xc, -12, z0); m.position.copy(p); m.rotation.y = -Math.PI / 2; scene.add(m);
+  // mullions
+  const mm = mat(0x5a3a2a);
+  const n = 3;
+  for (let i = 1; i <= n; i++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, h + (arch ? w / 2 : 0), 0.08), mm);
+    b.position.copy(W(xc - w * 500 + i * w * 1000 / (n + 1), -40, z0 + (h + (arch ? w / 2 : 0)) * 500)); b.rotation.y = -Math.PI / 2; scene.add(b);
+  }
+}
+windowPane(6500, 4.6, 1800, 8.0, false); windowPane(6500, 4.6, 10800, 5.0, true);
+windowPane(-11500, 3.6, 1800, 6.8, false); windowPane(-11500, 3.6, 8800, 4.2, true);
+windowPane(-2500, 2.8, 2000, 6.0, false);
+// fire stair (rough, from a photo)
+const red = mat(0x9a2b22);
+[[10600, -3400], [16400, -3400], [10600, -1400], [16400, -1400]].forEach(([x, y]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 15.2, 0.2), red); b.position.copy(W(x, y, 7600)); b.castShadow = true; scene.add(b); });
+[3500, 7000, 10500, 14000].forEach(z => { const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.15, 6), red); b.position.copy(W(13500, -2400, z + 75)); b.castShadow = true; scene.add(b); });
+for (let k = 0; k < 4; k++) {
+  const z0 = k * 3500, a = W(k % 2 ? 15100 : 10900, -2400, z0), b = W(k % 2 ? 10900 : 15100, -2400, z0 + 3500);
+  const L = a.distanceTo(b); const f = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, L), red);
+  f.position.copy(a.clone().add(b).multiplyScalar(0.5)); f.lookAt(b); f.castShadow = true; scene.add(f);
+}
+blockers.push([[FX - 3.5, OY - 10.5], [FX, OY - 10.5], [FX, OY - 16.5], [FX - 3.5, OY - 16.5]]);
+// chimney (rough)
+{ const c = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 32, 32), mat(0x7a3524)); c.position.copy(W(22500, -2200, 16000)); c.castShadow = true; scene.add(c);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.6, 3.6), mat(0x4d4f50)); b.position.copy(W(22500, -2200, 1300)); scene.add(b);
+  blockers.push([[FX - 4, OY - 20.7], [FX - 0.4, OY - 20.7], [FX - 0.4, OY - 24.3], [FX - 4, OY - 24.3]]); }
+
+// ---------- the pipe (exact centre line from the model) ----------
+const P = D.pipe, order = ["facade_link", "seating_ring", "riser", "large_ring", "ring_link", "small_ring"];
+const pts = [];
+order.forEach((k, i) => P[k].forEach((p, j) => { if (i && !j) return; pts.push(W(p[0], p[1], p[2])); }));
+const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
+const pipeMat = mat(BLUE, { roughness: 0.38, metalness: 0.15 });
+const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 1400, 0.225, 28, false), pipeMat);
+tube.castShadow = tube.receiveShadow = true; scene.add(tube);
+// ribs and flanges
+const ribGeo = new THREE.TorusGeometry(0.228, 0.009, 6, 28), flGeo = new THREE.CylinderGeometry(0.285, 0.285, 0.05, 32);
+const ribs = new THREE.InstancedMesh(ribGeo, pipeMat, D.det.length), fls = new THREE.InstancedMesh(flGeo, mat(0x0a16b8, { roughness: 0.4 }), D.det.length);
+let ri = 0, fi = 0; const dummy = new THREE.Object3D();
+D.det.forEach(([a, b, isF]) => {
+  const A = W(...a), B = W(...b), M = A.clone().add(B).multiplyScalar(0.5), dir = B.clone().sub(A).normalize();
+  dummy.position.copy(M);
+  dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, isF ? 1 : 0, isF ? 0 : 1), dir);
+  dummy.updateMatrix();
+  if (isF) fls.setMatrixAt(fi++, dummy.matrix); else ribs.setMatrixAt(ri++, dummy.matrix);
+});
+ribs.count = ri; fls.count = fi; ribs.castShadow = fls.castShadow = true; scene.add(ribs, fls);
+// end caps
+[[P.facade_link[0], P.facade_link[1]], [P.small_ring[P.small_ring.length - 1], P.small_ring[P.small_ring.length - 2]]].forEach(([e, n]) => {
+  const A = W(...e), B = W(...n); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.285, 0.06, 32), mat(0x0a16b8));
+  c.position.copy(A); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), A.clone().sub(B).normalize()); scene.add(c);
+});
+// columns A-H
+const COLS = { A: [7202, -7951, 3165], B: [7349, -10098, 3690], C: [8617, -11385, 3600], D: [10276, -8732, 3480], E: [7134, -11073, 2860], F: [7739, -13951, 2700], G: [9124, -2195, 1575], H: [5885, -8683, 615] };
+const colMat = mat(0xf2f2ee, { roughness: 0.5 }), colPts = [];
+Object.values(COLS).forEach(([x, y, z]) => {
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, z / 1000, 12), colMat); c.position.copy(W(x, y, z / 2)); c.castShadow = true; scene.add(c);
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.015, 20), colMat); b.position.copy(W(x, y, 8)); scene.add(b);
+  colPts.push(W(x, y));
+});
+// low pipe samples for collision (underside below 1.0 m)
+const lowPts = [];
+for (let i = 0; i <= 1400; i++) { const p = curve.getPoint(i / 1400); if (p.y - 0.225 < 1.0) lowPts.push(p); }
+
+// ---------- people: black silhouettes ----------
+const ink = mat(INK, { roughness: 0.9 });
+function person(opts = {}) {
+  const root = new THREE.Group();
+  const cap = (r, l) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 4, 10), ink); m.castShadow = true; return m; };
+  const limb = (r, l) => { const g = new THREE.Group(); const m = cap(r, l); m.position.y = -l / 2 - r * 0.2; g.add(m); g.len = l + r * 0.4; return g; };
+  const hips = new THREE.Group(); hips.position.y = 0.95; root.add(hips);
+  const torso = cap(0.17, 0.42); torso.position.y = 0.3; torso.scale.set(1, 1, 0.62); hips.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), ink); head.position.y = 0.72; head.castShadow = true; hips.add(head);
+  if (opts.bun) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), ink); b.position.set(0, 0.78, -0.08); hips.add(b); }
+  if (opts.cap) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.05, 16), ink); b.position.set(0, 0.8, 0); hips.add(b); const v = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.015, 0.12), ink); v.position.set(0, 0.785, 0.12); hips.add(v); }
+  if (opts.coat) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.62, 16), ink); c.position.y = 0.0; c.scale.z = 0.7; hips.add(c); }
+  const legs = [], arms = [];
+  for (const s of [-1, 1]) {
+    const th = limb(0.075, 0.38); th.position.set(0.09 * s, 0, 0); hips.add(th);
+    const sh = limb(0.06, 0.38); sh.position.y = -0.45; th.add(sh);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.24), ink); foot.position.set(0, -0.45, 0.06); sh.add(foot);
+    legs.push([th, sh]);
+    const ua = limb(0.055, 0.25); ua.position.set(0.22 * s, 0.5, 0); hips.add(ua);
+    const fa = limb(0.048, 0.24); fa.position.y = -0.31; ua.add(fa);
+    arms.push([ua, fa]);
+  }
+  if (opts.bag) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.16), ink); b.position.set(0, 0.32, -0.16); hips.add(b); }
+  root.userData = { hips, torso, head, legs, arms, props: [] };
+  scene.add(root); return root;
+}
+function prop(p, kind) {
+  const u = p.userData; u.props.forEach(o => o.parent.remove(o)); u.props = [];
+  if (kind === "cup") { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.1, 12), mat(0xffffff)); c.position.set(0, -0.3, 0.02); u.arms[1][1].add(c); u.props.push(c); }
+  if (kind === "book") { const b = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.19), mat(0xffffff)); b.position.set(0, 0.42, 0.34); b.rotation.x = -0.9; u.hips.add(b); u.props.push(b); }
+  if (kind === "phone") { const b = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.15, 0.012), mat(0xdde3ff, { emissive: 0x4455ff, emissiveIntensity: 0.4 })); b.position.set(0, -0.28, 0.04); b.rotation.x = -0.6; u.arms[1][1].add(b); u.props.push(b); }
+}
+// poses: angles in radians (x = forward swing)
+function pose(p, k, t = 0) {
+  const u = p.userData, [L, R] = u.legs, [AL, AR] = u.arms;
+  const set = (g, x, z = 0) => { g.rotation.set(x, 0, z); };
+  u.hips.position.y = 0.95; u.hips.rotation.set(0, 0, 0); u.torso.rotation.set(0, 0, 0);
+  set(AL[0], 0, 0.06); set(AR[0], 0, -0.06); set(AL[1], 0); set(AR[1], 0);
+  if (k === "stand" || k === "walk" || k === "run") {
+    const amp = k === "walk" ? 0.55 : k === "run" ? 0.9 : 0, s = Math.sin(t);
+    set(L[0], -amp * s); set(R[0], amp * s); set(L[1], amp > 0 ? Math.max(0, amp * Math.sin(t - 1.2)) * 1.1 : 0); set(R[1], amp > 0 ? Math.max(0, -amp * Math.sin(t - 1.2)) * 1.1 : 0);
+    set(AL[0], amp * s * 0.8, 0.06); set(AR[0], -amp * s * 0.8, -0.06); set(AL[1], -0.25 * (amp > 0)); set(AR[1], -0.25 * (amp > 0));
+    u.hips.position.y = 0.95 + (amp ? Math.abs(Math.cos(t)) * 0.03 : 0);
+  } else if (k === "sit") {
+    u.hips.position.y = 0.02; set(L[0], -1.5); set(R[0], -1.5); set(L[1], 1.45); set(R[1], 1.45);
+    set(AL[0], -0.5, 0.1); set(AR[0], -0.5, -0.1); set(AL[1], -0.6); set(AR[1], -0.6);
+  } else if (k === "floor") {
+    u.hips.position.y = -0.82; set(L[0], -1.4, 0.7); set(R[0], -1.4, -0.7); set(L[1], 2.4); set(R[1], 2.4);
+    set(AL[0], -0.6, 0.2); set(AR[0], -0.6, -0.2); set(AL[1], -0.8); set(AR[1], -0.8);
+  } else if (k === "astride") {
+    u.hips.position.y = 0.02; set(L[0], -1.1, 0.5); set(R[0], -1.1, -0.5); set(L[1], 1.0); set(R[1], 1.0);
+    set(AL[0], -1.0, 0.25); set(AR[0], -1.0, -0.25); set(AL[1], -1.0); set(AR[1], -1.0);
+  } else if (k === "lean") {
+    u.hips.rotation.x = -0.22; set(L[0], -0.35); set(R[0], -0.15); set(L[1], 0.15); set(R[1], 0.1);
+    set(AR[0], -0.4, -0.1); set(AR[1], -1.5);
+  } else if (k === "bar") {
+    set(AL[0], -0.9, 0.15); set(AL[1], -1.2); set(AR[0], -0.7, -0.1); set(AR[1], -1.5);
+  } else if (k === "talk") {
+    set(AR[0], -0.4, -0.15); set(AR[1], -1.2 + Math.sin(t * 2) * 0.2);
+  }
+}
+
+// ---------- the six moments (positions from the model; texts from the group's storyboard) ----------
+const seat = P.seating_ring, fl = P.facade_link, sr = P.small_ring;
+const top = p => p[2] + 225; // top of pipe, mm
+function tangent(arr, i) { const a = W(...arr[Math.max(0, i - 1)]), b = W(...arr[Math.min(arr.length - 1, i + 1)]); return b.sub(a).setY(0).normalize(); }
+const ringC = (() => { const c = new THREE.Vector3(); seat.forEach(p => c.add(W(...p))); return c.divideScalar(seat.length).setY(0); })();
+function inward(arr, i) { const t = tangent(arr, i), n = new THREE.Vector3(-t.z, 0, t.x), p = W(...arr[i]).setY(0); return n.dot(ringC.clone().sub(p)) > 0 ? n : n.negate(); }
+const smallC = (() => { const c = new THREE.Vector3(); sr.slice(0, 28).forEach(p => c.add(W(...p))); return c.divideScalar(28).setY(0); })();
+
+const MOMENTS = [
+  { n: 1, name: "Sitting", where: "Straight rear edge", text: "The pipe levels out at 0.50 m and becomes a bench: sit down and talk, no purchase needed.", act: "Sit on the bench",
+    at: W(...seat[6]).setY(0), face: inward(seat, 6), pose: "sit", y: top(seat[6]) / 1000, back: -0.05 },
+  { n: 2, name: "Standing", where: "Under the small upper ring", text: "2.25 m of headroom. A defined spot to stop and chat, without any walls.", act: "Stop and chat",
+    at: smallC.clone(), face: new THREE.Vector3(1, 0, 0), pose: "talk", y: 0 },
+  { n: 3, name: "Leaning", where: "Where the pipe returns to ground", text: "The sloping pipe supports hips and back: a short pause while waiting for someone.", act: "Lean on the pipe",
+    at: W(...sr[39]).setY(0), face: (() => { const t = tangent(sr, 39); return new THREE.Vector3(-t.z, 0, t.x); })(), pose: "lean", y: 0, back: 0.36, prop: "phone" },
+  { n: 4, name: "Having coffee", where: "The pipe coming off the façade", text: "Here the pipe is 1.20-1.50 m high and works like a bar to lean on from both sides.", act: "Have a coffee",
+    at: W(...fl[11]).setY(0), face: (() => { const t = tangent(fl, 11); return new THREE.Vector3(-t.z, 0, t.x); })(), pose: "bar", y: 0, back: 0.42, prop: "cup" },
+  { n: 5, name: "Reading", where: "Right side of the hump", text: "Sit astride the pipe. The hump rises to 0.84 m and supports the lower back.", act: "Sit astride and read",
+    at: W(...seat[28]).setY(0), face: tangent(seat, 28).negate(), pose: "astride", y: top(seat[28]) / 1000 - 0.05, back: 0, prop: "book" },
+  { n: 6, name: "Hanging out with friends", where: "Left bend of the ring", text: "The bend turns everyone face to face. The middle is free for the floor or a forum.", act: "Join your friends",
+    at: W(...seat[52]).setY(0), face: inward(seat, 52), pose: "sit", y: top(seat[52]) / 1000, back: -0.05 },
+];
+MOMENTS.forEach(m => { m.spot = m.at.clone().add(m.face.clone().multiplyScalar(m.back ? m.back : 0)); m.found = false; });
+// markers
+MOMENTS.forEach(m => {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  g.fillStyle = "#0010d8"; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = "800 72px Aileron, Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(m.n, 64, 70);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }));
+  s.scale.set(0.42, 0.42, 1); s.position.copy(m.spot).setY(2.3); s.renderOrder = 5; scene.add(s); m.marker = s;
+});
+
+// NPCs (silhouettes, as in the diagrams)
+function place(p, pos, face, y = 0) { p.position.set(pos.x, y, pos.z); p.rotation.y = Math.atan2(face.x, face.z); }
+const npcs = [];
+function npc(pos, face, k, y, opts, pr) { const p = person(opts); place(p, pos, face, y); pose(p, k); if (pr) prop(p, pr); npcs.push([p, k]); return p; }
+{ // 6: two friends on the bend, one on the floor
+  const i1 = 48, i2 = 56;
+  npc(W(...seat[i1]).setY(0).add(inward(seat, i1).multiplyScalar(-0.05)), inward(seat, i1), "sit", top(seat[i1]) / 1000, { bun: true });
+  npc(W(...seat[i2]).setY(0).add(inward(seat, i2).multiplyScalar(-0.05)), inward(seat, i2), "sit", top(seat[i2]) / 1000, { cap: true });
+  const f = W(...seat[52]).setY(0).add(inward(seat, 52).multiplyScalar(1.4));
+  npc(f, inward(seat, 52).negate(), "floor", 0, {});
+}
+{ // 4: coffee partner on the other side of the bar
+  const m = MOMENTS[3]; const pos = m.at.clone().add(m.face.clone().multiplyScalar(-0.42));
+  npc(pos, m.face.clone(), "bar", 0, { bun: true, coat: true }, "cup");
+}
+{ // 2: someone waiting under the small ring
+  const m = MOMENTS[1]; npc(m.at.clone().add(new THREE.Vector3(0.75, 0, 0)), new THREE.Vector3(-1, 0, 0), "talk", 0, { bag: true });
+}
+{ // 1: a student already on the bench
+  const i = 3; npc(W(...seat[i]).setY(0).add(inward(seat, i).multiplyScalar(-0.05)), inward(seat, i), "sit", top(seat[i]) / 1000, { bag: false, bun: true });
+}
+// passers-by walking campus paths
+const walkers = [];
+D.osm.p.filter(l => l.length > 1).slice(0, 40).forEach((l, k) => {
+  if (k % 3) return;
+  const p = person({ bun: k % 2 === 0, bag: k % 4 === 0 });
+  walkers.push({ p, line: l.map(q => O(q[0], q[1])), s: Math.random(), dir: 1, t: Math.random() * 6, speed: 1.1 + Math.random() * 0.4 });
+});
+
+// ---------- player ----------
+const me = person({ bag: true });
+const meMat = mat(BLUE); me.traverse(o => { if (o.isMesh) o.material = meMat; });
+const start = W(7000, -20000); me.position.copy(start); let heading = Math.PI / 2 + 0.25; me.rotation.y = heading;
+let camYaw = heading + Math.PI, camPitch = 0.32, camDist = 7;
+const keys = {}; let active = null, walkT = 0;
+addEventListener("keydown", e => { keys[e.code] = true; if (e.code === "KeyE") use(); });
+addEventListener("keyup", e => keys[e.code] = false);
+let drag = null;
+renderer.domElement.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; });
+addEventListener("pointerup", () => drag = null);
+addEventListener("pointermove", e => { if (!drag || joyId === e.pointerId) return; camYaw -= (e.clientX - drag[0]) * 0.005; camPitch = Math.min(1.2, Math.max(0.05, camPitch + (e.clientY - drag[1]) * 0.004)); drag = [e.clientX, e.clientY]; });
+addEventListener("wheel", e => { camDist = Math.min(18, Math.max(2.5, camDist + e.deltaY * 0.01)); });
+// touch joystick
+const joy = document.getElementById("joy"), knob = joy.querySelector("i"); let joyId = null, jx = 0, jy = 0;
+joy.addEventListener("pointerdown", e => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); e.stopPropagation(); });
+joy.addEventListener("pointermove", e => { if (e.pointerId !== joyId) return; const r = joy.getBoundingClientRect(); let dx = e.clientX - r.left - 60, dy = e.clientY - r.top - 60; const l = Math.hypot(dx, dy); if (l > 45) { dx *= 45 / l; dy *= 45 / l; } jx = dx / 45; jy = dy / 45; knob.style.left = 40 + dx + "px"; knob.style.top = 40 + dy + "px"; });
+joy.addEventListener("pointerup", () => { joyId = null; jx = jy = 0; knob.style.left = knob.style.top = "40px"; });
+document.getElementById("ebtn").addEventListener("pointerdown", e => { e.stopPropagation(); use(); });
+
+function inPoly(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+function free(v) {
+  for (const p of lowPts) { const dx = p.x - v.x, dz = p.z - v.z; if (dx * dx + dz * dz < 0.42 * 0.42) return false; }
+  for (const c of colPts) { const dx = c.x - v.x, dz = c.z - v.z; if (dx * dx + dz * dz < 0.25 * 0.25) return false; }
+  for (const b of blockers) if (inPoly(v.x, -v.z, b)) return false;
+  return true;
+}
+
+// ---------- UI ----------
+const mlist = document.getElementById("mlist");
+MOMENTS.forEach(m => { const li = document.createElement("li"); li.innerHTML = `<b>${m.n}</b>${m.name}`; mlist.appendChild(li); m.li = li; });
+const promptEl = document.getElementById("prompt"), ptext = document.getElementById("ptext"), card = document.getElementById("card");
+function showCard(m) { document.getElementById("cn").textContent = m.n; document.getElementById("ct").textContent = m.name; document.getElementById("cw").textContent = m.where; document.getElementById("cp").textContent = m.text; card.style.display = "block"; }
+let near = null;
+function use() {
+  if (active) { active = null; card.style.display = "none"; me.userData.props.forEach(o => o.parent.remove(o)); me.userData.props = []; me.position.y = 0;
+    me.position.add(new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading)).multiplyScalar(0.7)); if (!free(me.position)) me.position.copy(me.position); return; }
+  if (!near) return;
+  active = near; const m = near;
+  me.position.copy(m.spot); me.position.y = m.y; heading = Math.atan2(m.face.x, m.face.z); me.rotation.y = heading;
+  if (m.prop) prop(me, m.prop);
+  if (!m.found) { m.found = true; m.li.classList.add("done"); m.marker.material.opacity = 0.35; document.getElementById("mcount").textContent = `${MOMENTS.filter(x => x.found).length} / 6 found`; }
+  camYaw = heading + 0.4; camPitch = 0.6; camDist = 4.2;
+  showCard(m);
+}
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
+  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + jx;
+  let mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + jy;
+  const moving = Math.hypot(mx, mz) > 0.1;
+  if (active && moving) use();
+  if (!active) {
+    if (moving) {
+      const fwd = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)), right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+      const dir = right.multiplyScalar(mx).add(fwd.multiplyScalar(-mz)); const l = Math.min(1, dir.length()); dir.normalize();
+      const run = keys.ShiftLeft || keys.ShiftRight; const sp = (run ? 4.2 : 1.6) * l * dt;
+      const nx = me.position.clone().add(new THREE.Vector3(dir.x * sp, 0, 0)); if (free(nx)) me.position.copy(nx);
+      const nz = me.position.clone().add(new THREE.Vector3(0, 0, dir.z * sp)); if (free(nz)) me.position.copy(nz);
+      const target = Math.atan2(dir.x, dir.z); let d = target - heading; d = Math.atan2(Math.sin(d), Math.cos(d)); heading += d * Math.min(1, dt * 10); me.rotation.y = heading;
+      walkT += dt * (run ? 11 : 6.5); pose(me, run ? "run" : "walk", walkT);
+    } else pose(me, "stand");
+    near = null; let best = 1.6;
+    MOMENTS.forEach(m => { const d = Math.hypot(m.spot.x - me.position.x, m.spot.z - me.position.z); if (d < best) { best = d; near = m; } });
+    if (near) { promptEl.style.display = "block"; ptext.textContent = `${near.n} · ${near.act}`; } else promptEl.style.display = "none";
+  } else { pose(me, active.pose, t); promptEl.style.display = "block"; ptext.textContent = "Get up"; }
+  npcs.forEach(([p, k]) => k === "talk" && pose(p, k, t));
+  walkers.forEach(w => {
+    const L = w.line; if (L.length < 2) return;
+    let i = Math.floor(w.s), f = w.s - i; if (i >= L.length - 1) { w.dir = -1; w.s = L.length - 1.001; i = L.length - 2; f = 0.999; } if (w.s <= 0) { w.dir = 1; w.s = 0.001; i = 0; f = 0.001; }
+    const a = L[i], b = L[i + 1], seg = a.distanceTo(b) || 1; w.s += w.dir * w.speed * dt / seg;
+    const pos = a.clone().lerp(b, f); w.p.position.set(pos.x, 0, pos.z); const d = b.clone().sub(a).multiplyScalar(w.dir); w.p.rotation.y = Math.atan2(d.x, d.z);
+    w.t += dt * 6.5; pose(w.p, "walk", w.t);
+  });
+  MOMENTS.forEach(m => { m.marker.position.y = 2.3 + Math.sin(t * 2 + m.n) * 0.06; });
+  // camera
+  const target = me.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+  const off = new THREE.Vector3(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch)).multiplyScalar(camDist);
+  camera.position.lerp(target.clone().add(off), 0.18); camera.lookAt(target);
+  sun.position.copy(me.position).add(new THREE.Vector3(-40, 60, 30)); sun.target.position.copy(me.position);
+  renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+frame();
+document.getElementById("go").onclick = () => document.getElementById("start").style.display = "none";
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+window.__game = { scene, renderer, MOMENTS, me, use, camera, setYaw: y => camYaw = y };
+</script>
+</body>
+</html>

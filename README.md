@@ -11,7 +11,7 @@ One teal pipe leaves the Energy Museum wall, comes down to the plaza and becomes
 
 ## Sources
 
-- Pipe, columns, flanges, Energy Museum halls, fire stair and chimney: the group's 3D model. Museum sizes are read from a published section and photos, not surveyed.
+- Pipe, columns, flanges, Energy Museum halls and chimney: the group's 3D model. Museum sizes are read from a published section and photos, not surveyed.
 - Campus buildings, paths and green areas: © OpenStreetMap contributors (ODbL). Building heights are approximate.
 - Texts of the six moments: the group's storyboard.
 - People: the Xbot rigged model and its animations from the three.js examples (Mixamo).

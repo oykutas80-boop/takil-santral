@@ -2,7 +2,7 @@
 
 A small walkable web scene for **takıl**, an ICM 447E student project (Paradigm and Case Studies in Interior Architecture, ITU) for the Santral İstanbul extension.
 
-One cobalt pipe leaves the Energy Museum wall, comes down to the plaza and becomes a bench, a bar and a backrest. Walk around and find the six moments of use: sitting, standing, leaning, having coffee, reading, hanging out with friends.
+One teal pipe leaves the Energy Museum wall, comes down to the plaza and becomes a bench, a bar and a backrest. Walk around and find the six moments of use: sitting, standing, leaning, having coffee, reading, hanging out with friends.
 
 **Play:** open `index.html` through GitHub Pages.
 

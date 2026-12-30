@@ -81,8 +81,18 @@
   <img src="logo.png" alt="takıl" class="logo">
   <p>One teal pipe leaves the Energy Museum wall, comes down to the plaza and becomes a bench, a bar and a backrest. Walk around the campus and find the six moments of use.</p>
   <button id="go" disabled>Loading…</button>
+  <p id="err" style="display:none;color:#a8481f;font-size:13px;max-width:480px"></p>
   <small>ICM 447E · Santral İstanbul extension · Beyza Tok, Ela Gürler, Sueda Öykü Taş, Şimal Başaran. Pipe and museum from the group's 3D model; campus buildings from OpenStreetMap, heights approximate.</small>
 </div>
+<script>
+  // show problems on the start screen instead of a blank page (phones give no console)
+  function showErr(m) { var b = document.getElementById("go"); if (b) { b.textContent = "Could not start"; b.disabled = true; } var p = document.getElementById("err"); if (p) { p.textContent = m; p.style.display = "block"; } }
+  window.addEventListener("error", function (e) { showErr((e.message || "Error") + (e.filename ? " (" + e.filename.split("/").pop() + ")" : "")); });
+  window.addEventListener("unhandledrejection", function (e) { showErr(String(e.reason && e.reason.message || e.reason)); });
+  if (!(HTMLScriptElement.supports && HTMLScriptElement.supports("importmap"))) setTimeout(function () { showErr("This browser is too old for the 3D scene. Open the link in Chrome or Safari (iOS 16.4 or newer)."); }, 50);
+  (function () { var c = document.createElement("canvas"); if (!(c.getContext("webgl2") || c.getContext("webgl"))) setTimeout(function () { showErr("3D (WebGL) is switched off in this browser."); }, 50); })();
+  setTimeout(function () { var b = document.getElementById("go"); if (b && b.disabled && b.textContent === "Loading…") showErr("Still loading. Check the connection, or open the link in Chrome or Safari instead of an in-app browser."); }, 30000);
+</script>
 <script src="data.js"></script>
 <script type="importmap">{ "imports": { "three": "./three.module.js", "three/addons/": "./" } }</script>
 <script type="module">
@@ -102,7 +112,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 const MOBILE = matchMedia("(pointer: coarse)").matches;
 renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = !MOBILE; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xf4f3ef);
@@ -119,15 +129,27 @@ const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness:
 const lineMat = new THREE.LineBasicMaterial({ color: 0x3a3a3a });
 function edges(mesh, angle = 25) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, angle), lineMat); e.position.copy(mesh.position); e.rotation.copy(mesh.rotation); e.scale.copy(mesh.scale); scene.add(e); }
 
+// ---------- simple drawn textures (no photos), so materials read as on the campus ----------
+function canvasTex(w, h, draw, rx = 1, ry = 1) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+const brickTex = () => canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#a9724f"; g.fillRect(0, 0, w, h); for (let r = 0; r < 16; r++) for (let c = 0; c < 8; c++) { const off = r % 2 ? 16 : 0, sh = 150 + ((r * 7 + c * 13) % 5) * 12; g.fillStyle = `rgb(${sh},${sh * 0.66 | 0},${sh * 0.46 | 0})`; g.fillRect(c * 32 + off + 1, r * 16 + 1, 30, 14); } });
+const meshTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = "#c9cbcd"; g.fillRect(0, 0, w, h); g.fillStyle = "#9fa3a7"; for (let x = 0; x < w; x += 4) g.fillRect(x, 0, 1.5, h); g.fillStyle = "rgba(255,255,255,.35)"; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 1); });
+const paveTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#cfcac1"; g.fillRect(0, 0, w, h); g.strokeStyle = "#b6b0a6"; g.lineWidth = 2; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.stroke(); g.beginPath(); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); } });
+function winTex(color) { return canvasTex(128, 128, (g, w, h) => { g.fillStyle = color; g.fillRect(0, 0, w, h); g.fillStyle = "#3c4950"; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.fillRect(x * 32 + 8, y * 32 + 6, 16, 20); }); }
 // ---------- ground and OSM ----------
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), mat(0xecebe6));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+function inPolyXY(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
 function flat(poly, color, y) {
   const s = new THREE.Shape(poly.map(p => new THREE.Vector2(p[0], p[1])));
   const m = new THREE.Mesh(new THREE.ShapeGeometry(s), mat(color));
   m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; scene.add(m);
 }
-D.osm.g.forEach(p => p.length > 3 && flat(p, 0xcfd9bf, 0.01));
+{ const pv = new THREE.Mesh(new THREE.PlaneGeometry(80, 60), new THREE.MeshStandardMaterial({ map: (() => { const t = paveTex.clone(); t.needsUpdate = true; t.repeat.set(20, 15); return t; })(), roughness: 0.95 }));
+  pv.rotation.x = -Math.PI / 2; pv.position.set(FX - 14, 0.005, -OY + 6); pv.receiveShadow = true; scene.add(pv); }
+// yellow tactile strip on the plaza (as in the photos and the poster render; rough)
+{ const a = W(1700, -200), b = W(1700, -34000); const st = new THREE.Mesh(new THREE.PlaneGeometry(0.3, a.distanceTo(b)), mat(0xd8b23a));
+  st.rotation.x = -Math.PI / 2; st.rotation.z = -Math.atan2(b.x - a.x, -(b.z - a.z)); st.position.set((a.x + b.x) / 2, 0.012, (a.z + b.z) / 2); scene.add(st); }
+D.osm.g.forEach(p => p.length > 3 && flat(p, 0xa9bf8c, 0.01));
 D.osm.w.forEach(p => p.length > 3 && flat(p, 0xb9c6d3, 0.012));
 D.osm.park.forEach(p => p.length > 3 && flat(p, 0xe2e0da, 0.008));
 function strip(line, w, color, y) {
@@ -142,13 +164,37 @@ function strip(line, w, color, y) {
 D.osm.r.forEach(l => strip(l, 6, 0xd9d7d1, 0.02));
 D.osm.p.forEach(l => strip(l, 2.2, 0xf8f7f3, 0.025));
 const blockers = [];
+const brickMat = new THREE.MeshStandardMaterial({ map: brickTex(), roughness: 0.9 });
+const meshMat = new THREE.MeshStandardMaterial({ map: meshTex, roughness: 0.5, metalness: 0.4 });
+const plasterMat = new THREE.MeshStandardMaterial({ map: winTex("#ecebe6"), roughness: 0.9 });
+const roofMat = mat(0x8e8c88);
+const OLD = /^(Santral [EL]\d|Mehmet Kenan|Seyfi Arkan|Energy Center|Silahtarağa|Gastronomi|İstanbul Bilgi Üniversitesi Rektörlüğü|BİLGİ Sosyal)/;
+const trees = [];
 D.osm.b.forEach(([name, h, poly]) => {
   const s = new THREE.Shape(poly.map(p => new THREE.Vector2(p[0], p[1])));
-  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false });
-  const m = new THREE.Mesh(g, mat(0xf7f6f2)); m.rotation.x = -Math.PI / 2; m.castShadow = m.receiveShadow = true;
+  const kind = /Çağdaş Sanatlar/.test(name) ? "mesh" : OLD.test(name) ? "brick" : "plain";
+  const hh = kind === "mesh" ? 16 : kind === "brick" ? 13 : h;
+  const g = new THREE.ExtrudeGeometry(s, { depth: hh, bevelEnabled: false });
+  // world-scale UVs so brick and mesh keep their size on every wall
+  const pos = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); { const k = kind === "mesh" ? 1.2 : kind === "brick" ? 1.4 : 7; uv.setXY(i, (x + y) / k, z / k); } }
+  const side = kind === "mesh" ? meshMat : kind === "brick" ? brickMat : plasterMat;
+  const m = new THREE.Mesh(g, [roofMat, side]); m.rotation.x = -Math.PI / 2; m.castShadow = m.receiveShadow = true;
   scene.add(m); edges(m);
   blockers.push(poly);
 });
+// trees on the campus greens (positions generated inside the OSM green areas; species not surveyed)
+{ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pts = [];
+  D.osm.g.forEach(p => { if (p.length < 4) return; let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9; p.forEach(([x, y]) => { mnx = Math.min(mnx, x); mxx = Math.max(mxx, x); mny = Math.min(mny, y); mxy = Math.max(mxy, y); });
+    const area = (mxx - mnx) * (mxy - mny), n = Math.min(40, Math.floor(area / 120));
+    for (let k = 0; k < n * 3 && pts.length < 420; k++) { const x = mnx + rnd() * (mxx - mnx), y = mny + rnd() * (mxy - mny); if (inPolyXY(x, y, p)) pts.push([x, y]); if (pts.length % 1 === 0 && k > n * 3) break; } });
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.18, 3, 6), mat(0x6b5a48), pts.length);
+  const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.9, 1), mat(0x7d9a62, { flatShading: true }), pts.length);
+  const d = new THREE.Object3D();
+  pts.forEach(([x, y], i) => { const sc = 0.75 + rnd() * 0.6; d.position.set(x, 1.5 * sc, -y); d.scale.setScalar(sc); d.rotation.set(0, 0, 0); d.updateMatrix(); trunk.setMatrixAt(i, d.matrix);
+    d.position.set(x, 3.6 * sc, -y); d.scale.set(sc, sc * 1.1, sc); d.rotation.y = rnd() * 6; d.updateMatrix(); crown.setMatrixAt(i, d.matrix); trees.push([x, -y]); });
+  trunk.castShadow = crown.castShadow = true; scene.add(trunk, crown); }
 
 // ---------- Energy Museum (from the 3D model; sizes read from section and photo) ----------
 function gable(x0, w, eave, ridge, y0, depth, color) {
@@ -163,8 +209,8 @@ function gable(x0, w, eave, ridge, y0, depth, color) {
   return m;
 }
 const brick = 0xb59a6e;
-gable(0, 20, 18, 24, 0, 30, brick);
-gable(-18000, 13, 15, 19.5, 0, 30, brick);
+{ const a = gable(0, 20, 18, 24, 0, 30, brick), b = gable(-18000, 13, 15, 19.5, 0, 30, brick);
+  [a, b].forEach(m => { const g = m.geometry, pos = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + pos.getZ(i)) / 1.4, pos.getY(i) / 1.4); m.material = brickMat; }); }
 gable(-5000, 5.2, 13, 13, 2000, 28, 0xd8d2c4);
 function windowPane(xc, w, z0, h, arch) {
   const s = new THREE.Shape();
@@ -184,14 +230,31 @@ function windowPane(xc, w, z0, h, arch) {
 windowPane(6500, 4.6, 1800, 8.0, false); windowPane(6500, 4.6, 10800, 5.0, true);
 windowPane(-11500, 3.6, 1800, 6.8, false); windowPane(-11500, 3.6, 8800, 4.2, true);
 windowPane(-2500, 2.8, 2000, 6.0, false);
-// fire stair (rough, from a photo)
-const red = mat(0x9a2b22);
-[[10600, -3400], [16400, -3400], [10600, -1400], [16400, -1400]].forEach(([x, y]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 15.2, 0.2), red); b.position.copy(W(x, y, 7600)); b.castShadow = true; scene.add(b); });
-[3500, 7000, 10500, 14000].forEach(z => { const b = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.15, 6), red); b.position.copy(W(13500, -2400, z + 75)); b.castShadow = true; scene.add(b); });
-for (let k = 0; k < 4; k++) {
-  const z0 = k * 3500, a = W(k % 2 ? 15100 : 10900, -2400, z0), b = W(k % 2 ? 10900 : 15100, -2400, z0 + 3500);
-  const L = a.distanceTo(b); const f = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, L), red);
-  f.position.copy(a.clone().add(b).multiplyScalar(0.5)); f.lookAt(b); f.castShadow = true; scene.add(f);
+// fire stair: steel switchback stair on the façade, 4 levels of 3.5 m (size read from a photo, rough)
+{ const red = mat(0x9a2b22, { roughness: 0.6, metalness: 0.3 });
+  const add = (geo, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, red); m.position.copy(W(x, y, z)); m.rotation.y = ry; m.castShadow = true; scene.add(m); return m; };
+  // posts
+  [[10550, -3450], [16450, -3450], [10550, -1350], [16450, -1350], [13500, -3450], [13500, -1350]].forEach(([x, y]) => add(new THREE.BoxGeometry(0.16, 15.2, 0.16), x, y, 7600));
+  for (let lv = 1; lv <= 4; lv++) {
+    const z = lv * 3500;
+    // landings at both ends
+    add(new THREE.BoxGeometry(2.1, 0.08, 1.2), 11100, -2400, z);
+    add(new THREE.BoxGeometry(2.1, 0.08, 1.2), 15900, -2400, z - 1750);
+    // rails round the landings
+    add(new THREE.BoxGeometry(2.1, 0.05, 0.05), 11100, -3440, z + 1.0 * 1000);
+    add(new THREE.BoxGeometry(2.1, 0.05, 0.05), 15900, -3440, z - 1750 + 1000);
+  }
+  // flights: 10 risers of 175 mm, treads 360 mm, two flights a level
+  const tread = new THREE.BoxGeometry(0.9, 0.04, 0.3);
+  for (let lv = 0; lv < 4; lv++) for (let f = 0; f < 2; f++) {
+    const z0 = lv * 3500 + f * 1750, yy = f ? -1900 : -2900, dir = f ? -1 : 1, x0 = f ? 15300 : 11700;
+    for (let k = 1; k <= 10; k++) add(tread, x0 + dir * (k - 0.5) * 360, yy, z0 + k * 175, -Math.PI / 2);
+    // stringer and handrail along the flight
+    const a = W(x0, yy + (f ? 480 : -480), z0 + 900), b = W(x0 + dir * 3600, yy + (f ? 480 : -480), z0 + 1750 + 900);
+    const rail = add(new THREE.BoxGeometry(0.05, 0.05, a.distanceTo(b)), 0, 0, 0); rail.position.copy(a.clone().add(b).multiplyScalar(0.5)); rail.lookAt(b);
+    const sa = W(x0, yy + (f ? 470 : -470), z0), sb = W(x0 + dir * 3600, yy + (f ? 470 : -470), z0 + 1750);
+    const str = add(new THREE.BoxGeometry(0.04, 0.22, sa.distanceTo(sb)), 0, 0, 0); str.position.copy(sa.clone().add(sb).multiplyScalar(0.5)); str.lookAt(sb);
+  }
 }
 blockers.push([[FX - 3.5, OY - 10.5], [FX, OY - 10.5], [FX, OY - 16.5], [FX - 3.5, OY - 16.5]]);
 // chimney (rough)
@@ -233,8 +296,9 @@ Object.values(COLS).forEach(([x, y, z]) => {
   colPts.push(W(x, y));
 });
 // low pipe samples for collision (underside below 1.0 m)
-const lowPts = [];
-for (let i = 0; i <= 1400; i++) { const p = curve.getPoint(i / 1400); if (p.y - 0.225 < 1.0) lowPts.push(p); }
+const pipePts = [];
+for (let i = 0; i <= 1400; i++) pipePts.push(curve.getPoint(i / 1400));
+const lowPts = pipePts.filter(p => p.y - 0.225 < 1.9);
 
 // ---------- people: rigged Mixamo humans (three.js examples), drawn as black silhouettes ----------
 const ink = mat(INK, { roughness: 0.9 });
@@ -393,9 +457,15 @@ joy.addEventListener("pointerup", () => { joyId = null; jx = jy = 0; knob.style.
 document.getElementById("ebtn").addEventListener("pointerdown", e => { e.stopPropagation(); use(); });
 
 function inPoly(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+// You can step over the pipe where it is a seat (top below 0.65 m) and walk under it where it is overhead.
+function blockedByPipe(v) {
+  for (const p of lowPts) { const dx = p.x - v.x, dz = p.z - v.z; if (dx * dx + dz * dz < 0.4 * 0.4) { const top = p.y + 0.225; if (top > 0.65) return true; } }
+  return false;
+}
+function stepHeight(v) { let h = 0; for (const p of lowPts) { const dx = p.x - v.x, dz = p.z - v.z; if (dx * dx + dz * dz < 0.3 * 0.3) { const top = p.y + 0.225; if (top <= 0.65) h = Math.max(h, top); } } return h; }
 function free(v) {
-  for (const p of lowPts) { const dx = p.x - v.x, dz = p.z - v.z; if (dx * dx + dz * dz < 0.42 * 0.42) return false; }
-  for (const c of colPts) { const dx = c.x - v.x, dz = c.z - v.z; if (dx * dx + dz * dz < 0.25 * 0.25) return false; }
+  if (blockedByPipe(v)) return false;
+  for (const c of colPts) { const dx = c.x - v.x, dz = c.z - v.z; if (dx * dx + dz * dz < 0.22 * 0.22) return false; }
   for (const b of blockers) if (inPoly(v.x, -v.z, b)) return false;
   return true;
 }
@@ -434,11 +504,13 @@ function frame() {
       const fwd = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)), right = new THREE.Vector3(-fwd.z, 0, fwd.x);
       const dir = right.multiplyScalar(mx).add(fwd.multiplyScalar(-mz)); const l = Math.min(1, dir.length()); dir.normalize();
       const run = keys.ShiftLeft || keys.ShiftRight; const sp = (run ? 4.2 : 1.6) * l * dt;
-      const nx = me.position.clone().add(new THREE.Vector3(dir.x * sp, 0, 0)); if (free(nx)) me.position.copy(nx);
-      const nz = me.position.clone().add(new THREE.Vector3(0, 0, dir.z * sp)); if (free(nz)) me.position.copy(nz);
+      const stuck = !free(me.position); // never trap the player: if already inside something, let them walk out
+      const nx = me.position.clone().add(new THREE.Vector3(dir.x * sp, 0, 0)); if (stuck || free(nx)) me.position.copy(nx);
+      const nz = me.position.clone().add(new THREE.Vector3(0, 0, dir.z * sp)); if (stuck || free(nz)) me.position.copy(nz);
+      me.position.y += (stepHeight(me.position) - me.position.y) * Math.min(1, dt * 14);
       const target = Math.atan2(dir.x, dir.z); let d = target - heading; d = Math.atan2(Math.sin(d), Math.cos(d)); heading += d * Math.min(1, dt * 10); me.rotation.y = heading;
       walkT += dt * (run ? 11 : 6.5); pose(me, run ? "run" : "walk", walkT);
-    } else pose(me, "stand");
+    } else { pose(me, "stand"); me.position.y += (stepHeight(me.position) - me.position.y) * Math.min(1, dt * 14); }
     near = null; let best = 1.6;
     MOMENTS.forEach(m => { const d = Math.hypot(m.spot.x - me.position.x, m.spot.z - me.position.z); if (d < best) { best = d; near = m; } });
     if (near) { promptEl.style.display = "block"; ptext.textContent = `${near.n} · ${near.act}`; } else promptEl.style.display = "none";
@@ -466,7 +538,7 @@ frame();
 const fitFov = () => { camera.fov = innerWidth < innerHeight ? 72 : 55; };
 fitFov();
 addEventListener("resize", () => { fitFov(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-window.__game = { INFO: [...INFO.values()], person, pose, prop, people, place, scene, renderer, MOMENTS, me, use, camera, setYaw: y => camYaw = y };
+window.__game = { dbg: v => ({ pipe: blockedByPipe(v), col: colPts.some(c => (c.x - v.x) ** 2 + (c.z - v.z) ** 2 < 0.22 * 0.22), bld: blockers.findIndex(b => inPoly(v.x, -v.z, b)) }), INFO: [...INFO.values()], person, pose, prop, people, place, scene, renderer, MOMENTS, me, use, camera, setYaw: y => camYaw = y };
 </script>
 </body>
 </html>
